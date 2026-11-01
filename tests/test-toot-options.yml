@@ -1,0 +1,56 @@
+name: Test toot with visibility, sensitive, spoiler and language
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Start mock Mastodon server
+        run: |
+          LOG="$GITHUB_WORKSPACE/.mock-requests.log"
+          rm -f "$LOG"; touch "$LOG"
+          setsid nohup python3 tests/fixtures/mock_mastodon.py 8765 "$LOG" > /tmp/mock.out 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8765/health >/dev/null; then echo "mock up"; exit 0; fi
+            sleep 1
+          done
+          cat /tmp/mock.out
+          echo "FAIL: mock server did not start"
+          exit 1
+      - id: action
+        uses: .
+        with:
+          url: http://127.0.0.1:8765
+          access-token: opt-token
+          message: Spoilery content
+          visibility: unlisted
+          sensitive: "true"
+          spoiler-text: CW test
+          language: de
+      - name: Assert outputs
+        env:
+          ID: ${{ steps.action.outputs.id }}
+        run: |
+          echo "id: $ID"
+          if [ "$ID" != "109876543210" ]; then echo "FAIL: unexpected id"; exit 1; fi
+          echo "PASS"
+      - name: Assert payload fields
+        run: |
+          LOG="$GITHUB_WORKSPACE/.mock-requests.log"
+          cat "$LOG"
+          python3 - "$LOG" <<'EOF'
+          import json, sys
+          reqs = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+          st = [r for r in reqs if r["method"] == "POST" and r["path"] == "/api/v1/statuses"]
+          assert len(st) == 1, "FAIL: expected one status POST, got %d" % len(st)
+          assert st[0]["auth"] == "Bearer opt-token", "FAIL: auth %r" % st[0]["auth"]
+          p = json.loads(st[0]["body"])
+          print(p)
+          assert p["status"] == "Spoilery content", "FAIL: status"
+          assert p["visibility"] == "unlisted", "FAIL: visibility %r" % p.get("visibility")
+          assert p.get("sensitive") is True, "FAIL: sensitive %r" % p.get("sensitive")
+          assert p.get("spoiler_text") == "CW test", "FAIL: spoiler_text %r" % p.get("spoiler_text")
+          assert p.get("language") == "de", "FAIL: language %r" % p.get("language")
+          print("PASS")
+          EOF

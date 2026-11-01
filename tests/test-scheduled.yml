@@ -1,0 +1,61 @@
+name: Test scheduled toot
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Start mock Mastodon server
+        run: |
+          LOG="$GITHUB_WORKSPACE/.mock-requests.log"
+          rm -f "$LOG"; touch "$LOG"
+          setsid nohup python3 tests/fixtures/mock_mastodon.py 8765 "$LOG" > /tmp/mock.out 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8765/health >/dev/null; then echo "mock up"; exit 0; fi
+            sleep 1
+          done
+          cat /tmp/mock.out
+          echo "FAIL: mock server did not start"
+          exit 1
+      - name: Compute schedule time (2 days ahead, UTC)
+        id: when
+        run: |
+          WHEN="$(date -u -d '+2 days' '+%Y-%m-%d %H:%M')"
+          echo "when=$WHEN" >> "$GITHUB_OUTPUT"
+          echo "scheduling for $WHEN"
+      - id: action
+        uses: .
+        with:
+          url: http://127.0.0.1:8765
+          access-token: sched-token
+          message: Scheduled hello
+          scheduled-at: ${{ steps.when.outputs.when }}
+      - name: Assert outputs
+        env:
+          ID: ${{ steps.action.outputs.id }}
+          SCHED: ${{ steps.action.outputs.scheduled_at }}
+          URL: ${{ steps.action.outputs.url }}
+        run: |
+          echo "id: $ID"; echo "scheduled_at: $SCHED"; echo "url: $URL"
+          if [ "$ID" != "sched-424242" ]; then echo "FAIL: unexpected id"; exit 1; fi
+          if [ -z "$SCHED" ]; then echo "FAIL: scheduled_at output empty"; exit 1; fi
+          if [ -n "$URL" ]; then echo "FAIL: url should be empty for scheduled toot"; exit 1; fi
+          echo "PASS"
+      - name: Assert scheduled_at sent in RFC3339
+        env:
+          WHEN: ${{ steps.when.outputs.when }}
+        run: |
+          LOG="$GITHUB_WORKSPACE/.mock-requests.log"
+          cat "$LOG"
+          python3 - "$LOG" "$WHEN" <<'EOF'
+          import json, sys
+          reqs = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+          st = [r for r in reqs if r["method"] == "POST" and r["path"] == "/api/v1/statuses"]
+          assert len(st) == 1, "FAIL: expected one status POST"
+          p = json.loads(st[0]["body"])
+          print(p)
+          expected = sys.argv[2].replace(" ", "T") + ":00Z"
+          assert p.get("scheduled_at") == expected, "FAIL: scheduled_at %r != %r" % (p.get("scheduled_at"), expected)
+          print("PASS")
+          EOF

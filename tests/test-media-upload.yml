@@ -1,0 +1,57 @@
+name: Test toot with media attachments
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Start mock Mastodon server
+        run: |
+          LOG="$GITHUB_WORKSPACE/.mock-requests.log"
+          rm -f "$LOG"; touch "$LOG"
+          setsid nohup python3 tests/fixtures/mock_mastodon.py 8765 "$LOG" > /tmp/mock.out 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8765/health >/dev/null; then echo "mock up"; exit 0; fi
+            sleep 1
+          done
+          cat /tmp/mock.out
+          echo "FAIL: mock server did not start"
+          exit 1
+      - id: action
+        uses: .
+        with:
+          url: http://127.0.0.1:8765
+          access-token: media-token
+          media-paths: tests/fixtures/sample-image.png, tests/fixtures/sample-image.png
+          media-descriptions: Shared alt text
+      - name: Assert outputs
+        env:
+          ID: ${{ steps.action.outputs.id }}
+        run: |
+          echo "id: $ID"
+          if [ "$ID" != "109876543210" ]; then echo "FAIL: unexpected id"; exit 1; fi
+          echo "PASS"
+      - name: Assert media uploaded and attached
+        run: |
+          LOG="$GITHUB_WORKSPACE/.mock-requests.log"
+          cat "$LOG"
+          python3 - "$LOG" <<'EOF'
+          import json, sys
+          reqs = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+          media = [r for r in reqs if r["method"] == "POST" and r["path"] == "/api/v2/media"]
+          assert len(media) == 2, "FAIL: expected 2 media uploads, got %d" % len(media)
+          for m in media:
+              assert m["auth"] == "Bearer media-token", "FAIL: auth %r" % m["auth"]
+              assert m["content_type"].startswith("multipart/form-data"), "FAIL: ct %r" % m["content_type"]
+              assert "sample-image.png" in m["body"], "FAIL: filename missing"
+              assert "not-really-a-png" in m["body"], "FAIL: file content missing"
+              assert "Shared alt text" in m["body"], "FAIL: description missing"
+          st = [r for r in reqs if r["method"] == "POST" and r["path"] == "/api/v1/statuses"]
+          assert len(st) == 1, "FAIL: expected one status POST, got %d" % len(st)
+          p = json.loads(st[0]["body"])
+          print(p)
+          assert p.get("media_ids") == ["media-1", "media-2"], "FAIL: media_ids %r" % p.get("media_ids")
+          assert p.get("status", "") == "", "FAIL: expected empty status text"
+          print("PASS")
+          EOF
