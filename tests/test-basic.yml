@@ -1,0 +1,57 @@
+name: Test basic toot against mock Mastodon
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Start mock Mastodon server
+        run: |
+          rm -f /tmp/mastodon-requests.log
+          touch /tmp/mastodon-requests.log
+          nohup python3 "$GITHUB_WORKSPACE/tests/fixtures/mock_mastodon.py" 18089 "$GITHUB_WORKSPACE/.mastodon-requests.log" > /tmp/mock.out 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:18089/health >/dev/null; then echo "mock up"; exit 0; fi
+            sleep 1
+          done
+          cat /tmp/mock.out
+          echo "FAIL: mock server did not start"
+          exit 1
+      - id: action
+        uses: .
+        with:
+          url: http://127.0.0.1:18089
+          access-token: test-access-token
+          message: "Hello from act test"
+          visibility: unlisted
+          language: en
+      - name: Assert outputs
+        env:
+          ID: ${{ steps.action.outputs.id }}
+          URL: ${{ steps.action.outputs.url }}
+        run: |
+          echo "id: $ID"
+          echo "url: $URL"
+          if [ "$ID" != "109876543210" ]; then echo "FAIL: unexpected id"; exit 1; fi
+          if [ "$URL" != "https://mastodon.example/@tester/109876543210" ]; then echo "FAIL: unexpected url"; exit 1; fi
+          echo "PASS"
+      - name: Assert request sent to mock
+        run: |
+          LOG="$GITHUB_WORKSPACE/.mastodon-requests.log"
+          cat "$LOG"
+          python3 - "$LOG" <<'EOF'
+          import json, sys
+          reqs = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
+          posts = [r for r in reqs if r["method"] == "POST" and r["path"] == "/api/v1/statuses"]
+          assert len(posts) == 1, "FAIL: expected exactly one status POST, got %d" % len(posts)
+          p = posts[0]
+          assert p["authorization"] == "Bearer test-access-token", "FAIL: bad auth header %r" % p["authorization"]
+          body = json.loads(p["body"])
+          assert body["status"] == "Hello from act test", "FAIL: status %r" % body.get("status")
+          assert body["visibility"] == "unlisted", "FAIL: visibility %r" % body.get("visibility")
+          assert body.get("language") == "en", "FAIL: language %r" % body.get("language")
+          assert "sensitive" not in body or body["sensitive"] is False, "FAIL: sensitive should be false"
+          assert "media_ids" not in body, "FAIL: no media expected"
+          print("PASS")
+          EOF
