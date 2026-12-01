@@ -17,6 +17,7 @@ Hardened by [Chainguard](https://www.chainguard.dev) from the upstream action at
 | v2.2.4 | [`v2.2.4`](https://github.com/chainguard-actions/cbrgm-mastodon-github-action/tree/v2.2.4) | [`9ba8763`](https://github.com/cbrgm/mastodon-github-action/commit/9ba8763f1daa436d73fb76abbc3e8b2ac8dfa943) | [`HARDENING.md`](https://github.com/chainguard-actions/cbrgm-mastodon-github-action/blob/v2.2.4/HARDENING.md) |
 | v2.2.5 | [`v2.2.5`](https://github.com/chainguard-actions/cbrgm-mastodon-github-action/tree/v2.2.5) | [`5939c6e`](https://github.com/cbrgm/mastodon-github-action/commit/5939c6e084a12d79415a1e7637a6dbf6de241ab1) | [`HARDENING.md`](https://github.com/chainguard-actions/cbrgm-mastodon-github-action/blob/v2.2.5/HARDENING.md) |
 | v2.2.6 | [`v2.2.6`](https://github.com/chainguard-actions/cbrgm-mastodon-github-action/tree/v2.2.6) | [`69546c2`](https://github.com/cbrgm/mastodon-github-action/commit/69546c2a09678575ded3a0ac3a28f10ca38a759d) | [`HARDENING.md`](https://github.com/chainguard-actions/cbrgm-mastodon-github-action/blob/v2.2.6/HARDENING.md) |
+| v2.2.7 | [`v2.2.7`](https://github.com/chainguard-actions/cbrgm-mastodon-github-action/tree/v2.2.7) | [`7fa0c62`](https://github.com/cbrgm/mastodon-github-action/commit/7fa0c6282ec0b9ec833ee9d3f3f98297d40af1fc) | [`HARDENING.md`](https://github.com/chainguard-actions/cbrgm-mastodon-github-action/blob/v2.2.7/HARDENING.md) |
 
 ## Privacy
 
