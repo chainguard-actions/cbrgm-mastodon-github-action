@@ -1,1 +1,0 @@
-fake media payload for mastodon-github-action tests

@@ -4,7 +4,7 @@
 
 > This file was generated automatically by the hardening agent.
 
-**Policy SHA:** `d636be7e43ef829af6e853da6b3c7566db9f72fe`
+**Policy SHA:** `374911c4be584df24e6da57af2d990570ef0f859`
 
 **Test Policy SHA:** `843adf9e4b8f85d0c08b27b9d0b09dd094b54702`
 
@@ -16,11 +16,11 @@ Action **cbrgm--mastodon-github-action/v2.2.7** was hardened automatically. 1 fi
 
 ### unpinned-uses (severity: high)
 
-The Docker action's runs.image points to a mutable tag instead of a SHA256 digest: `image: 'docker://ghcr.io/cbrgm/mastodon-github-action:v2'`. Whoever controls the tag can repoint it to a different image. Pin it to a digest, e.g. `docker://ghcr.io/cbrgm/mastodon-github-action@sha256:<digest> # v2`.
+Docker action runs.image uses a mutable tag instead of a SHA digest: `image: 'docker://ghcr.io/cbrgm/mastodon-github-action:v2'`. Pin it to an @sha256:<digest> reference.
 
 Locations:
 
-- `action.yml:49`
+- `action.yml:50`
 
 ## Iteration Notes
 
@@ -30,5 +30,5 @@ Locations:
 
 **Notes:**
 
-Pinned runs.image to docker://ghcr.io/cbrgm/mastodon-github-action:v2.2.7@sha256:cb3b5f8d... (digest resolved via registry lookup; tag v2.2.7 matches the upstream release, docker:// scheme preserved). Docker args left unchanged.
+Pinned runs.image to docker://ghcr.io/cbrgm/mastodon-github-action:v2.2.7@sha256:cb3b5f8dce8d6fd52e7b1e2c4c7f381dd63f543fb686a1b98ead9e8d70c82b33 (same digest as the v2 tag; matches upstream_version). docker:// scheme preserved; args left unchanged.
 
